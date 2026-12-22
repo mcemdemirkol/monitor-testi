@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Monitör Testi</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font:18px/1.5 "Segoe UI",sans-serif;color:#f3f3f3}
+#zemin{position:fixed;inset:0}
+#kart{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);width:min(680px,92vw);background:#1c1c1c;border:1px solid #666;border-radius:10px;padding:22px 26px}
+#kart.orta{bottom:auto;top:50%;transform:translate(-50%,-50%)}
+.gizli{display:none}
+h1{font-size:24px;margin:0 0 8px}
+p{margin:0 0 14px}
+.sayac,.ipucu{color:#b5b5b5;font-size:15px}
+.ipucu{margin:14px 0 0}
+button{font:inherit;padding:9px 20px;margin:0 8px 6px 0;border-radius:7px;border:1px solid #888;background:#333;color:#fff;cursor:pointer}
+button.ana{background:#144B2D;border-color:#3f8d61}
+button.kotu{background:#800020;border-color:#c0506c}
+button:focus-visible{outline:3px solid #D4AF37}
+ul{margin:0 0 14px;padding-left:22px}
+.serit{position:absolute;top:0;width:60px;height:45%;background:#fff}
+#hz{position:absolute;top:48%;width:100%;text-align:center;font-size:26px}
+</style>
+</head>
+<body>
+<div id="zemin"></div>
+<div id="kart" class="orta"></div>
+<script>
+const duz = r => z => { z.style.background = r; };
+const adimlar = [
+ {ad:'Siyah: parlak nokta', yazi:'Ekrana yakından bak. Hep yanan beyaz ya da renkli bir nokta var mı?', ciz:duz('#000')},
+ {ad:'Beyaz: ölü piksel', yazi:'Yakından bak. Siyah ya da renkli, sabit bir nokta var mı? Toz olabilir; önce kuru, yumuşak bezle hafifçe sil.', ciz:duz('#fff')},
+ {ad:'Kırmızı', yazi:'Siyah ya da farklı renkte sabit bir nokta var mı?', ciz:duz('#f00')},
+ {ad:'Yeşil', yazi:'Siyah ya da farklı renkte sabit bir nokta var mı?', ciz:duz('#0f0')},
+ {ad:'Mavi', yazi:'Siyah ya da farklı renkte sabit bir nokta var mı?', ciz:duz('#00f')},
+ {ad:'Gri: renk düzgünlüğü', yazi:'Normal oturma mesafene dön. Belirgin leke, bant ya da bir tarafa kayan renk tonu var mı? Köşelerin biraz koyu olması normaldir.', ciz:duz('#808080')},
+ {ad:'Işık sızması', yazi:'Odanın ışığını kapat, normal mesafeden bak, kartı gizle. Başını oynatınca değişen köşe parlaması IPS\'te normaldir. Açıyla değişmeyen, belirgin parlak leke sorundur.', ciz:duz('#000')},
+ {ad:'Renk geçişi', yazi:'Siyahtan beyaza geçiş pürüzsüz mü? Çok ince basamaklar normaldir; kalın bantlar ya da renkli şeritler sorundur.', ciz:duz('linear-gradient(90deg,#000,#fff)')},
+ {ad:'Akıcılık ve hız', yazi:'Şeritler düzgün akıyor mu? Ölçülen değer 120 Hz civarında olmalı. Kopma, titreme ya da kararma sorundur. Şeridin kenarında hafif iz normaldir.', ciz:hareket},
+ {ad:'Hoparlör', yazi:'Windows ses çıkışında monitörü seç, sonra iki sesi de çal. Cızırtı var mı, ses doğru taraftan geliyor mu? Hoparlörü kullanmayacaksan atla.', ciz:duz('#222'), ses:true},
+ {ad:'Fiziksel kontrol', yazi:'Çizik ya da çatlak var mı? Ayak sağlam mı? Menü tuşları çalışıyor mu? HDMI kablosu yerine tam oturuyor mu?', ciz:duz('#222')}
+];
+const zemin = document.getElementById('zemin'), kart = document.getElementById('kart');
+let i = -1, sonuc = [], dongu = 0, sesli = null;
+
+function hareket(z){
+  z.style.background = '#444';
+  z.innerHTML = '<div class="serit"></div><div class="serit" style="top:55%;height:45%;background:#000"></div><div id="hz">Ölçülüyor…</div>';
+  const s = z.querySelectorAll('.serit'), hz = z.querySelector('#hz');
+  let once = 0, farklar = [];
+  (function kare(t){
+    if (once && t > once) farklar.push(t - once);
+    once = t;
+    if (farklar.length >= 120){
+      const m = farklar.sort((a,b)=>a-b)[60];
+      hz.textContent = 'Ölçülen: yaklaşık ' + Math.round(1000/m) + ' Hz';
+      farklar = [];
+    }
+    const x = (t*0.96) % (innerWidth+60) - 60;
+    s[0].style.transform = 'translateX('+x+'px)';
+    s[1].style.transform = 'translateX('+(innerWidth-60-x)+'px)';
+    dongu = requestAnimationFrame(kare);
+  })(performance.now());
+}
+function cal(yon){
+  sesli = sesli || new AudioContext();
+  const o = sesli.createOscillator(), g = sesli.createGain(), p = sesli.createStereoPanner();
+  o.frequency.value = 440; g.gain.value = 0.15; p.pan.value = yon;
+  o.connect(g).connect(p).connect(sesli.destination);
+  o.start(); o.stop(sesli.currentTime + 1.2);
+}
+function dugme(yazi, sinif, is){
+  const b = document.createElement('button');
+  b.textContent = yazi; b.className = sinif; b.onclick = is; return b;
+}
+function yaz(baslik, yazi){
+  kart.innerHTML = '<h1></h1><p></p>';
+  kart.querySelector('h1').textContent = baslik;
+  kart.querySelector('p').textContent = yazi;
+}
+function goster(){
+  cancelAnimationFrame(dongu);
+  zemin.innerHTML = ''; zemin.style.background = '#111';
+  kart.className = ''; document.body.style.cursor = '';
+  if (i < 0){
+    kart.className = 'orta';
+    yaz('Monitör testi', adimlar.length + ' kısa adım var, 5–10 dakika sürer. Her adımda ekrana bak, sonra "Temiz" ya da "Sorun var" de.');
+    kart.append(dugme('Başla','ana',()=>{ document.documentElement.requestFullscreen?.().catch(()=>{}); i=0; goster(); }));
+    return;
+  }
+  if (i >= adimlar.length){ bitir(); return; }
+  const a = adimlar[i];
+  a.ciz(zemin);
+  yaz(a.ad, a.yazi);
+  const s = document.createElement('div'); s.className='sayac'; s.textContent=(i+1)+' / '+adimlar.length; kart.prepend(s);
+  if (a.ses) kart.append(dugme('Sol','',()=>cal(-1)), dugme('Sağ','',()=>cal(1)), document.createElement('br'));
+  kart.append(dugme('Temiz','ana',()=>karar('Temiz')), dugme('Sorun var','kotu',()=>karar('Sorun var')), dugme('Atla','',()=>karar('Atlandı')));
+  if (i) kart.append(dugme('Geri','',()=>{ i--; goster(); }));
+  const n = document.createElement('p'); n.className='ipucu';
+  n.textContent='Boş bir yere tıkla ya da boşluk tuşuna bas: bu kart gizlenir, altına da bakabilirsin. Aynısıyla geri gelir.';
+  kart.append(n);
+}
+function karar(k){ sonuc[i]=k; i++; goster(); }
+function bitir(){
+  kart.className='orta';
+  const kotu = adimlar.filter((a,k)=>sonuc[k]==='Sorun var').length;
+  yaz('Bitti', kotu ? kotu+' adımda sorun işaretledin. Fotoğrafını çek, iade süresi dolmadan karar ver.' : 'Sorun işaretlemedin.');
+  const u = document.createElement('ul');
+  adimlar.forEach((a,k)=>{ const l=document.createElement('li'); l.textContent=a.ad+': '+sonuc[k]; u.append(l); });
+  kart.append(u, dugme('Baştan başla','ana',()=>{ i=-1; sonuc=[]; goster(); }), dugme('Tam ekrandan çık','',()=>{ if(document.fullscreenElement) document.exitFullscreen(); }));
+}
+function gizle(){
+  if (i<0 || i>=adimlar.length) return;
+  document.body.style.cursor = kart.classList.toggle('gizli') ? 'none' : '';
+}
+zemin.onclick = gizle;
+addEventListener('keydown', e=>{ if(e.code==='Space'){ e.preventDefault(); document.activeElement?.blur(); gizle(); } });
+addEventListener('keyup', e=>{ if(e.code==='Space') e.preventDefault(); });
+goster();
+</script>
+</body>
+</html>
